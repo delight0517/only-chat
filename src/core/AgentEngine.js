@@ -19,6 +19,7 @@ const { absolutePatchPaths, runOwnedFileMutation } = require('./FileMutationGate
 const { workspaceRecovery } = require('./CoordinationRecovery.js');
 const { TaskRegistryStore } = require('./TaskRegistryStore.js');
 const { HandoffAdapter } = require('./HandoffAdapter.js');
+const { sourceContext } = require('./ProjectSourceHandoff.js');
 const { parseReasoningEffort } = require('./ReasoningEffort.js');
 const { AccountRouterModuleSlot } = require('../features/provider/AccountRouterModuleSlot.js');
 const crypto = require('node:crypto');
@@ -945,11 +946,13 @@ class AgentEngine {
 
       // Record user prompt only at the start of a turn. Recursive provider
       // follow-ups must preserve the original prompt and tool result history.
-      this.conversationHistory.push({ role: 'user', content: resolvedPrompt });
+      const projectSources = sourceContext(this.workspaceDir, resolvedPrompt);
+      const contextualPrompt = [resolvedPrompt, projectSources].filter(Boolean).join('\n\n');
+      this.conversationHistory.push({ role: 'user', content: contextualPrompt });
       this.sessions.appendItem(this.currentSession.sessionId, {
         type: 'user_message',
         content: userPrompt,
-        resolvedContent: resolvedPrompt,
+        resolvedContent: contextualPrompt,
         injectedSkills,
         reasoningEffort
       });
